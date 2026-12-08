@@ -17,6 +17,9 @@ namespace UniversalTrackIR.Tracking;
 /// Right side up on the top edge: nothing flips, but the screen Tobii assumes is above the tracker while the real
 /// one is below it, one screen height down. In the -1..1 gaze range that's exactly 2, again with no monitor size.
 /// Head angles only pick up a constant tilt, which recentering removes.
+///
+/// Tracker 6 on the top edge: Tobii supports this placement and Tobii Game Hub sets it up, so the samples already
+/// match the screen. Only the gaze nudge applies.
 /// </summary>
 public static class MountCorrection
 {
@@ -25,7 +28,7 @@ public static class MountCorrection
 
     public static void Apply(ref HeadSample head, ref GazeSample gaze, TrackerSettings tracker)
     {
-        switch (tracker.Mount)
+        switch (tracker.ActiveMount)
         {
             case TrackerMount.AboveMonitorFlipped:
                 head.Yaw = -head.Yaw;

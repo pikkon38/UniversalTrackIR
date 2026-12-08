@@ -336,42 +336,92 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private TrackerSettings T => _settings.Tracker;
 
+    public sealed record TrackerModelOption(TrackerModel Model, string Name);
+
+    public IReadOnlyList<TrackerModelOption> TrackerModels { get; } = new[]
+    {
+        new TrackerModelOption(TrackerModel.EyeTracker5, "Tobii Eye Tracker 5"),
+        new TrackerModelOption(TrackerModel.Tracker6, "Tobii Tracker 6 (120 Hz)"),
+    };
+
+    public TrackerModelOption SelectedTrackerModel
+    {
+        get => TrackerModels.First(m => m.Model == T.Model);
+        set
+        {
+            if (value == null || T.Model == value.Model) return;
+            T.Model = value.Model; // the engine picks up the new filtering and placement next frame, and recenters
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsTracker6));
+            OnPropertyChanged(nameof(IsEyeTracker5));
+            OnPropertyChanged(nameof(TrackerModelHint));
+            RaiseMountChanged();
+            ScheduleSave();
+        }
+    }
+
+    public bool IsTracker6 => T.Model == TrackerModel.Tracker6;
+    public bool IsEyeTracker5 => !IsTracker6;
+
+    public string TrackerModelHint => IsTracker6
+        ? "120 Hz head and eyes. Smoothing reacts faster for the same slider position. Set it up in Tobii Game Hub."
+        : "33 Hz eyes. Set it up in Tobii Experience.";
+
     public bool MountBelow
     {
-        get => T.Mount == TrackerMount.BelowMonitor;
+        get => T.ActiveMount == TrackerMount.BelowMonitor;
         set { if (value) SetMount(TrackerMount.BelowMonitor); }
     }
 
     public bool MountAboveFlipped
     {
-        get => T.Mount == TrackerMount.AboveMonitorFlipped;
+        get => T.ActiveMount == TrackerMount.AboveMonitorFlipped;
         set { if (value) SetMount(TrackerMount.AboveMonitorFlipped); }
     }
 
     public bool MountAboveUpright
     {
-        get => T.Mount == TrackerMount.AboveMonitorUpright;
+        get => T.ActiveMount == TrackerMount.AboveMonitorUpright;
         set { if (value) SetMount(TrackerMount.AboveMonitorUpright); }
     }
 
-    public string MountHint => T.Mount switch
+    public bool MountAboveNative
+    {
+        get => T.ActiveMount == TrackerMount.AboveMonitorNative;
+        set { if (value) SetMount(TrackerMount.AboveMonitorNative); }
+    }
+
+    public string MountHint => T.ActiveMount switch
     {
         TrackerMount.AboveMonitorFlipped =>
             "Stick the magnetic mount to the top edge and hang the tracker upside down, lens facing you. Keep the display setup in Tobii Experience as it is, then run Tobii's calibration once. Head and eyes are flipped back here, so nothing else changes.",
         TrackerMount.AboveMonitorUpright =>
             "Right side up on the top edge, tilted down at your face. Head tracking works, but the tracker sees your eyes from above and gaze is often lost. Try upside down first.",
+        TrackerMount.AboveMonitorNative =>
+            "On top of the monitor, the way the Tracker 6 is made to sit. Pick the same placement in Tobii Game Hub and calibrate there; nothing needs flipping here.",
+        _ when IsTracker6 =>
+            "Bottom edge of the monitor. Pick the same placement in Tobii Game Hub and calibrate there.",
         _ => "Bottom edge of the monitor, the way Tobii intends. Best for eye tracking when nothing is in the way.",
     };
 
     private void SetMount(TrackerMount mount)
     {
-        if (T.Mount == mount) return;
-        T.Mount = mount; // the engine sees this next frame and recenters
+        if (T.ActiveMount == mount) return;
+        // Each model keeps its own placement, so switching back and forth doesn't lose it.
+        // The engine sees the change next frame and recenters.
+        if (IsTracker6) T.Tracker6Mount = mount;
+        else T.Mount = mount;
+        RaiseMountChanged();
+        ScheduleSave();
+    }
+
+    private void RaiseMountChanged()
+    {
         OnPropertyChanged(nameof(MountBelow));
         OnPropertyChanged(nameof(MountAboveFlipped));
         OnPropertyChanged(nameof(MountAboveUpright));
+        OnPropertyChanged(nameof(MountAboveNative));
         OnPropertyChanged(nameof(MountHint));
-        ScheduleSave();
     }
 
     public double GazeOffsetY
@@ -514,17 +564,35 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public double GazeDeadzoneLeft => (ScreenWidth - GazeDeadzoneWidth) / 2;
     public double GazeDeadzoneTop => (ScreenHeight - GazeDeadzoneHeight) / 2;
 
+    /// <summary>
+    /// The sample rate gives the model away: an Eye Tracker 5 sends about 33 Hz, a Tracker 6 about 120 Hz.
+    /// Points out a wrong pick in the dropdown, since it changes filtering and placement.
+    /// </summary>
+    private string ModelMismatch(EngineSnapshot snap)
+    {
+        if (!_engine.IsRunning || !snap.TrackerConnected || snap.SampleRate <= 0) return string.Empty;
+        if (!IsTracker6 && snap.SampleRate >= 80)
+            return "This looks like a Tracker 6 (over 80 Hz). Pick it under Tracker placement.";
+        if (IsTracker6 && snap.SampleRate < 60)
+            return $"Tracker 6 picked, but only {snap.SampleRate:0} Hz is coming in. Check Tobii Game Hub, or pick Eye Tracker 5.";
+        return string.Empty;
+    }
+
     private void UpdateLive()
     {
         var snap = _engine.Snapshot;
         var pose = snap.Pose;
 
-        TrackerStatus = _engine.IsRunning ? snap.TrackerStatus : "Tracking is off";
+        TrackerStatus = !_engine.IsRunning
+            ? "Tracking is off"
+            : snap.TrackerConnected && snap.SampleRate > 0
+                ? $"{snap.TrackerStatus} · {snap.SampleRate:0} Hz"
+                : snap.TrackerStatus;
         GameStatus = _engine.IsRunning ? snap.GameStatus : string.Empty;
         MouseStatus = _engine.IsRunning && O.MouseEnabled ? snap.MouseStatus : string.Empty;
         VJoyStatus = _engine.IsRunning && O.VJoyEnabled ? snap.VJoyStatus : string.Empty;
         TrackerConnected = _engine.IsRunning && snap.TrackerConnected;
-        RateText = snap.Paused ? "Paused. View held at center." : string.Empty;
+        RateText = snap.Paused ? "Paused. View held at center." : ModelMismatch(snap);
 
         HeadVisible = pose.Tracking;
         GazeVisible = pose.GazeTracking && _engine.EyesOn && Eye.Enabled;
