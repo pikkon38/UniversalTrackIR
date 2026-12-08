@@ -105,13 +105,24 @@ public sealed unsafe class TobiiTracker : IDisposable
     public string? LoadedFrom { get; private set; }
 
     public HeadSample Head => _head;
+
+    private int _headSamples;
+
+    /// <summary>Head samples received since the last call. Divide by the time between calls for the tracker's real rate.</summary>
+    public int TakeHeadSampleCount()
+    {
+        int n = _headSamples;
+        _headSamples = 0;
+        return n;
+    }
     public GazeSample Gaze => _gaze;
 
     /// <summary>
     /// Loads the library (first time), finds the tracker and subscribes to head pose and gaze.
     /// Returns false with <see cref="Status"/> explaining why when it can't. Safe to call again to retry.
     /// </summary>
-    public bool Connect(IEnumerable<string> dllCandidates)
+    /// <param name="software">The Tobii app that has to be running for this model, for the error message.</param>
+    public bool Connect(IEnumerable<string> dllCandidates, string software = "Tobii Experience")
     {
         if (IsConnected) return true;
 
@@ -128,7 +139,7 @@ public sealed unsafe class TobiiTracker : IDisposable
             }
 
             string? url = FindDeviceUrl();
-            if (url == null) return Fail("Tobii: no eye tracker found. Is it plugged in and is Tobii Experience running?");
+            if (url == null) return Fail($"Tobii: no tracker found. Is it plugged in and is {software} running?");
 
             IntPtr device;
             byte[] urlBytes = Encoding.UTF8.GetBytes(url + "\0");
@@ -234,6 +245,7 @@ public sealed unsafe class TobiiTracker : IDisposable
         }
 
         self._head = h;
+        self._headSamples++;
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]

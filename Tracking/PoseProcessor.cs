@@ -133,9 +133,9 @@ public sealed class PoseProcessor
 
     public PoseOutput Last => _last;
 
-    public PoseOutput Process(in HeadSample head, in GazeSample gaze, TrackingProfile profile, bool paused, bool eyesOn, double dt)
+    public PoseOutput Process(in HeadSample head, in GazeSample gaze, TrackingProfile profile, DeviceTuning device, bool paused, bool eyesOn, double dt)
     {
-        ConfigureFilters(profile);
+        ConfigureFilters(profile, device);
 
         bool valid = head.RotationValid;
         Span<double> raw = stackalloc double[6];
@@ -173,7 +173,7 @@ public sealed class PoseProcessor
         }
 
         // Glide to center while paused or after a short tracking loss (blinks and glances away shouldn't snap the view).
-        bool follow = !paused && (valid || _lostSeconds < 0.25) && _hasCenter;
+        bool follow = !paused && (valid || _lostSeconds < device.LostGraceSeconds) && _hasCenter;
         _fade = Approach(_fade, follow ? 1 : 0, dt, follow ? 0.15 : 0.5);
 
         var o = new PoseOutput
@@ -256,14 +256,15 @@ public sealed class PoseProcessor
         return t * Math.Sign(g);
     }
 
-    private void ConfigureFilters(TrackingProfile profile)
+    private void ConfigureFilters(TrackingProfile profile, DeviceTuning device)
     {
-        // Smoothing 0 = ~8 Hz cutoff (light). 100 = ~0.25 Hz (heavy). Speed still opens it up.
-        double head = Lerp(8, 0.25, Math.Clamp(profile.HeadSmoothing, 0, 100) / 100.0);
+        // Smoothing 0 = light cutoff (8 Hz on an Eye Tracker 5), 100 = heavy (0.25 Hz). Speed still opens it up.
+        // A faster tracker gets higher cutoffs, so the same slider position means less lag.
+        double head = Lerp(device.HeadCutoffLight, device.HeadCutoffHeavy, Math.Clamp(profile.HeadSmoothing, 0, 100) / 100.0);
         for (int i = 0; i < 6; i++)
             _head[i].Configure(head, i <= (int)Axis.Roll ? 0.05 : 0.01);
 
-        double eye = Lerp(6, 0.15, Math.Clamp(profile.Eye.Smoothing, 0, 100) / 100.0);
+        double eye = Lerp(device.EyeCutoffLight, device.EyeCutoffHeavy, Math.Clamp(profile.Eye.Smoothing, 0, 100) / 100.0);
         _gazeX.Configure(eye, 0.2);
         _gazeY.Configure(eye, 0.2);
     }

@@ -142,7 +142,7 @@
             </StackPanel>
             <StackPanel>
                 <TextBlock Text="Universal TrackIR" FontSize="24" FontWeight="Bold" />
-                <TextBlock Text="Your Tobii Eye Tracker 5 as head tracking in any game. Head for the big moves, eyes for the fine ones."
+                <TextBlock Text="Your Tobii Eye Tracker 5 or Tracker 6 as head tracking in any game. Head for the big moves, eyes for the fine ones."
                            Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0" />
             </StackPanel>
         </DockPanel>
@@ -475,11 +475,26 @@
                     <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitle}" Text="Tracker placement" Margin="0,0,0,4" />
-                            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
-                                       Text="Wheel or yoke in the way? Put the Tobii on top of the monitor and pick where it is. No monitor size needed: Tobii Experience already knows it." />
-                            <RadioButton GroupName="Mount" Content="Below the monitor" IsChecked="{Binding MountBelow}" Margin="0,0,0,6" />
-                            <RadioButton GroupName="Mount" Content="Above the monitor, upside down (recommended)" IsChecked="{Binding MountAboveFlipped}" Margin="0,0,0,6" />
-                            <RadioButton GroupName="Mount" Content="Above the monitor, right side up" IsChecked="{Binding MountAboveUpright}" />
+
+                            <TextBlock Style="{StaticResource Caption}" Text="TRACKER" Margin="0,6,0,0" />
+                            <ComboBox ItemsSource="{Binding TrackerModels}" SelectedItem="{Binding SelectedTrackerModel}"
+                                      DisplayMemberPath="Name" HorizontalAlignment="Stretch" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,12" Text="{Binding TrackerModelHint}" />
+
+                            <!-- Eye Tracker 5: Tobii Experience only knows the bottom edge, so other spots are corrected here -->
+                            <StackPanel Visibility="{Binding IsEyeTracker5, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
+                                           Text="Wheel or yoke in the way? Put the Tobii on top of the monitor and pick where it is. No monitor size needed: Tobii Experience already knows it." />
+                                <RadioButton GroupName="Mount5" Content="Below the monitor" IsChecked="{Binding MountBelow}" Margin="0,0,0,6" />
+                                <RadioButton GroupName="Mount5" Content="Above the monitor, upside down (recommended)" IsChecked="{Binding MountAboveFlipped}" Margin="0,0,0,6" />
+                                <RadioButton GroupName="Mount5" Content="Above the monitor, right side up" IsChecked="{Binding MountAboveUpright}" />
+                            </StackPanel>
+
+                            <!-- Tracker 6: top or bottom is set up in Tobii Game Hub -->
+                            <StackPanel Visibility="{Binding IsTracker6, Converter={StaticResource BoolToVis}}">
+                                <RadioButton GroupName="Mount6" Content="On top of the monitor (recommended)" IsChecked="{Binding MountAboveNative}" Margin="0,0,0,6" />
+                                <RadioButton GroupName="Mount6" Content="Below the monitor" IsChecked="{Binding MountBelow}" />
+                            </StackPanel>
                             <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,12" Text="{Binding MountHint}" />
 
                             <TextBlock Style="{StaticResource Caption}" Text="GAZE UP / DOWN NUDGE" />

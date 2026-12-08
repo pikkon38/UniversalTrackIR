@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace UniversalTrackIR.Models;
 
@@ -135,12 +136,38 @@ public enum TrackerMount
 
     /// <summary>On the top edge, right side up and tilted down. Head works; eyes are hit and miss.</summary>
     AboveMonitorUpright,
+
+    /// <summary>
+    /// On the top edge, set up that way in Tobii Game Hub. Tracker 6 supports this natively, so its data already
+    /// matches the screen and nothing is corrected here.
+    /// </summary>
+    AboveMonitorNative,
+}
+
+/// <summary>Which Tobii is plugged in. Changes the filtering, timing and placement choices.</summary>
+public enum TrackerModel
+{
+    /// <summary>Tobii Eye Tracker 5: 33 Hz gaze, bottom edge only, set up in Tobii Experience.</summary>
+    EyeTracker5,
+
+    /// <summary>Tobii Tracker 6: 120 Hz head and gaze, top or bottom edge, set up in Tobii Game Hub.</summary>
+    Tracker6,
 }
 
 /// <summary>Tracker hardware setup. Global, not per profile: it's about your desk, not the game.</summary>
 public sealed class TrackerSettings
 {
+    public TrackerModel Model { get; set; } = TrackerModel.EyeTracker5;
+
+    /// <summary>Where the Eye Tracker 5 sits. Kept under its old name so existing settings files still load.</summary>
     public TrackerMount Mount { get; set; } = TrackerMount.BelowMonitor;
+
+    /// <summary>Where the Tracker 6 sits. It's made to go on top, so that's the default.</summary>
+    public TrackerMount Tracker6Mount { get; set; } = TrackerMount.AboveMonitorNative;
+
+    /// <summary>The placement of the tracker that's selected now.</summary>
+    [JsonIgnore]
+    public TrackerMount ActiveMount => Model == TrackerModel.Tracker6 ? Tracker6Mount : Mount;
 
     /// <summary>Moves the gaze point up (+) or down (-), as a percentage of the screen height. Fixes a dot that sits a bit high or low.</summary>
     public double GazeOffsetYPercent { get; set; }

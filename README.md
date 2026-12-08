@@ -1,6 +1,6 @@
 # Universal TrackIR
 
-Turns a Tobii Eye Tracker 5 into head tracking for any game. Your head does the big camera moves. Your eyes add a little extra when you look toward the edge of the screen. Every axis has its own sensitivity, curve, deadzone and limit sliders.
+Turns a Tobii Eye Tracker 5 or Tobii Tracker 6 into head tracking for any game. Your head does the big camera moves. Your eyes add a little extra when you look toward the edge of the screen. Every axis has its own sensitivity, curve, deadzone and limit sliders.
 
 Games with head tracking support (TrackIR or FreeTrack) see it as a TrackIR. For games without that support, it can drive the mouse or a vJoy virtual joystick instead.
 
@@ -15,7 +15,7 @@ Prefer no installer? The release also has a portable **UniversalTrackIR.exe**. P
 ## Requirements
 
 - Windows 10 or 11, 64-bit.
-- Tobii Eye Tracker 5 with **Tobii Experience** installed and the tracker calibrated. The app talks to the Tobii service the same way opentrack does.
+- Tobii Eye Tracker 5 with **Tobii Experience**, or Tobii Tracker 6 with **Tobii Game Hub**, installed and the tracker calibrated. The app talks to the Tobii service the same way opentrack does.
 - Optional: [vJoy](https://github.com/BrunnerInnovation/vJoy/releases) for the virtual joystick output.
 
 ## First-time setup
@@ -40,7 +40,16 @@ You can only turn your head so far and still see the screen, so turning is ampli
 
 **Profiles:** tune one per game. **Duplicate** copies the current profile, **Rename** names it after the game, and switching the dropdown applies it immediately.
 
-## Tracker on top of the monitor
+## Which tracker
+
+Pick yours in the **Tracker** dropdown under **Tracker placement**. The choice is saved.
+
+- **Tobii Eye Tracker 5** sends samples at about 33 Hz and only officially sits on the bottom edge. The placement options below correct for other spots.
+- **Tobii Tracker 6** sends head and eye samples at 120 Hz and is made to sit on top of the monitor (or below). With it picked, the smoothing sliders let more through for the same setting, so there's less lag, and a lost face is noticed sooner. Placement defaults to **On top of the monitor**: set the same placement in Tobii Game Hub and calibrate there, and the app leaves the data as is.
+
+The status line shows the rate actually coming in (for example "· 120 Hz"). If it doesn't match the tracker you picked, a note says so.
+
+## Eye Tracker 5 on top of the monitor
 
 A steering wheel or yoke can block a Tobii on the bottom edge. Move it to the top and tell the app under **Tracker placement**:
 
@@ -71,7 +80,7 @@ Click a hotkey in the app and press a new combo to change it. Backspace clears i
 
 ## Troubleshooting
 
-- **"No eye tracker found":** Make sure Tobii Experience is running and the tracker shows as on. Unplug and replug it, then wait a few seconds. The app retries every 3 seconds.
+- **"No tracker found":** Make sure Tobii Experience (Eye Tracker 5) or Tobii Game Hub (Tracker 6) is running and the tracker shows as on. Unplug and replug it, then wait a few seconds. The app retries every 3 seconds.
 - **"Head tracking isn't available":** Update Tobii Experience. If it still fails, put a newer `tobii_stream_engine.dll` (x64) in `%APPDATA%\UniversalTrackIR\`. The app uses that copy instead of the bundled one.
 - **The game doesn't react:** Turn on TrackIR in the game's options. Close NaturalPoint TrackIR software if it's running. Leave **Run TrackIR.exe stand-in** ticked, because some games only enable head tracking when they see it.
 - **The view drifts:** Recenter. Raise the deadzone a little if it creeps when you sit still.

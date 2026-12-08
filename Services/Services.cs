@@ -77,7 +77,11 @@ public sealed class SettingsStore
         settings.Outputs ??= new();
         settings.Hotkeys ??= new();
         settings.Tracker ??= new();
-        if (!Enum.IsDefined(settings.Tracker.Mount)) settings.Tracker.Mount = TrackerMount.BelowMonitor;
+        var t = settings.Tracker;
+        if (!Enum.IsDefined(t.Model)) t.Model = TrackerModel.EyeTracker5;
+        // Native top mounting is a Tracker 6 feature; the Eye Tracker 5 needs one of the corrected placements.
+        if (!Enum.IsDefined(t.Mount) || t.Mount == TrackerMount.AboveMonitorNative) t.Mount = TrackerMount.BelowMonitor;
+        if (t.Tracker6Mount is not (TrackerMount.AboveMonitorNative or TrackerMount.BelowMonitor)) t.Tracker6Mount = TrackerMount.AboveMonitorNative;
         if (settings.Profiles.Count == 0) settings.Profiles[AppSettings.DefaultProfileName] = new TrackingProfile();
         foreach (var p in settings.Profiles.Values) p.Repair();
         if (!settings.Profiles.ContainsKey(settings.ActiveProfile)) settings.ActiveProfile = settings.Profiles.Keys.First();

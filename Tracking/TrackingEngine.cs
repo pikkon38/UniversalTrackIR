@@ -19,6 +19,9 @@ public sealed class EngineSnapshot
     public bool TrackerConnected { get; init; }
     public bool Paused { get; init; }
     public double Rate { get; init; }
+
+    /// <summary>Head samples per second actually coming from the Tobii. 0 when none.</summary>
+    public double SampleRate { get; init; }
 }
 
 /// <summary>
@@ -141,7 +144,8 @@ public sealed class TrackingEngine : IDisposable
         double rateStart = last;
         double rate = 0;
         bool wasConnected = false;
-        var lastMount = _tracker.Mount;
+        var lastMount = _tracker.ActiveMount;
+        double sampleRate = 0;
 
         while (!_stop)
         {
@@ -152,10 +156,11 @@ public sealed class TrackingEngine : IDisposable
             var profile = _profile;
             var outputs = _outputs;
             var tracker = _tracker;
+            var device = DeviceTuning.For(tracker.Model);
 
             if (!_tobii.IsConnected && now >= nextConnect)
             {
-                _tobii.Connect(NativeFiles.StreamEngineCandidates());
+                _tobii.Connect(NativeFiles.StreamEngineCandidates(), device.Software);
                 nextConnect = now + 3;
             }
             bool connected = _tobii.IsConnected && _tobii.Poll();
@@ -164,17 +169,17 @@ public sealed class TrackingEngine : IDisposable
 
             if (Interlocked.Exchange(ref _recenter, 0) == 1) _processor.RequestRecenter();
 
-            // Moving the tracker flips the axes, so the old center means nothing any more.
-            if (tracker.Mount != lastMount)
+            // Moving the tracker (or switching models) flips the axes, so the old center means nothing any more.
+            if (tracker.ActiveMount != lastMount)
             {
-                lastMount = tracker.Mount;
+                lastMount = tracker.ActiveMount;
                 _processor.RequestRecenter();
             }
 
             var head = connected ? _tobii.Head : default;
             var gaze = connected ? _tobii.Gaze : default;
             MountCorrection.Apply(ref head, ref gaze, tracker);
-            var pose = _processor.Process(head, gaze, profile, _paused, _eyesOn, dt);
+            var pose = _processor.Process(head, gaze, profile, device, _paused, _eyesOn, dt);
 
             // Outputs
             if (outputs.GameProtocolEnabled)
@@ -203,6 +208,7 @@ public sealed class TrackingEngine : IDisposable
             if (now - rateStart >= 1)
             {
                 rate = frames / (now - rateStart);
+                sampleRate = _tobii.TakeHeadSampleCount() / (now - rateStart);
                 frames = 0;
                 rateStart = now;
             }
@@ -223,10 +229,12 @@ public sealed class TrackingEngine : IDisposable
                     VJoyStatus = _vjoy.Status,
                     Paused = _paused,
                     Rate = rate,
+                    SampleRate = connected ? sampleRate : 0,
                 };
             }
 
-            // ~250 Hz. The Tobii delivers at its own rate; we keep outputs fresh and smooth in between.
+            // ~250 Hz, at least twice the Tracker 6's 120 Hz, so no sample waits long. The Tobii delivers at its own
+            // rate; we keep outputs fresh and smooth in between.
             Thread.Sleep(4);
         }
     }
