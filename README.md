@@ -45,7 +45,12 @@ You can only turn your head so far and still see the screen, so turning is ampli
 Pick yours in the **Tracker** dropdown under **Tracker placement**. The choice is saved.
 
 - **Tobii Eye Tracker 5** sends samples at about 33 Hz and only officially sits on the bottom edge. The placement options below correct for other spots.
-- **Tobii Tracker 6** sends head and eye samples at 120 Hz and is made to sit on top of the monitor (or below). With it picked, the smoothing sliders let more through for the same setting, so there's less lag, and a lost face is noticed sooner. Placement defaults to **On top of the monitor**: set the same placement in Tobii Game Hub and calibrate there, and the app leaves the data as is.
+- **Tobii Tracker 6** tracks at 120 Hz and is made to sit on top of the monitor (or below). It doesn't run on Tobii Experience, so Stream Engine can't see it. Instead the app reads the head pose that **Tobii Game Hub** sends to OpenTrack (UDP, `127.0.0.1:4242`):
+  1. In Tobii Game Hub, turn on its OpenTrack output ([Tobii's OpenTrack setup guide](https://help.tobii.com/hc/en-us/articles/28217654574865-How-to-do-Opentrack-setup-for-Tobii-Game-Hub)).
+  2. Close OpenTrack if it's running: only one program can listen on that port.
+  3. Pick **Tobii Tracker 6** in the app. The status line says "Tobii Game Hub connected (head only)".
+
+  Game Hub only passes on head movement, so eye tracking is off with the Tracker 6 for now. The smoothing sliders let more through for the same setting (less lag), and a lost face is noticed sooner. Placement defaults to **On top of the monitor**: set the same placement in Game Hub and calibrate there, and the app leaves the data as is. A different port can be set as `GameHubPort` in `%APPDATA%\UniversalTrackIR\settings.json`.
 
 The status line shows the rate actually coming in (for example "· 120 Hz"). If it doesn't match the tracker you picked, a note says so.
 
@@ -81,6 +86,7 @@ Click a hotkey in the app and press a new combo to change it. Backspace clears i
 ## Troubleshooting
 
 - **"No tracker found":** Make sure Tobii Experience (Eye Tracker 5) or Tobii Game Hub (Tracker 6) is running and the tracker shows as on. Unplug and replug it, then wait a few seconds. The app retries every 3 seconds.
+- **Tracker 6 "Waiting for Tobii Game Hub":** Game Hub isn't sending. Make sure it's running and its OpenTrack output is on. **"Port 4242 is taken":** close OpenTrack.
 - **"Head tracking isn't available":** Update Tobii Experience. If it still fails, put a newer `tobii_stream_engine.dll` (x64) in `%APPDATA%\UniversalTrackIR\`. The app uses that copy instead of the bundled one.
 - **The game doesn't react:** Turn on TrackIR in the game's options. Close NaturalPoint TrackIR software if it's running. Leave **Run TrackIR.exe stand-in** ticked, because some games only enable head tracking when they see it.
 - **The view drifts:** Recenter. Raise the deadzone a little if it creeps when you sit still.

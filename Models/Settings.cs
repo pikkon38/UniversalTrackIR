@@ -150,7 +150,7 @@ public enum TrackerModel
     /// <summary>Tobii Eye Tracker 5: 33 Hz gaze, bottom edge only, set up in Tobii Experience.</summary>
     EyeTracker5,
 
-    /// <summary>Tobii Tracker 6: 120 Hz head and gaze, top or bottom edge, set up in Tobii Game Hub.</summary>
+    /// <summary>Tobii Tracker 6: 120 Hz, top or bottom edge, set up in Tobii Game Hub. Read through Game Hub's OpenTrack feed (head only).</summary>
     Tracker6,
 }
 
@@ -164,6 +164,9 @@ public sealed class TrackerSettings
 
     /// <summary>Where the Tracker 6 sits. It's made to go on top, so that's the default.</summary>
     public TrackerMount Tracker6Mount { get; set; } = TrackerMount.AboveMonitorNative;
+
+    /// <summary>Where Tobii Game Hub sends the Tracker 6 head pose (its OpenTrack output). 4242 is OpenTrack's default.</summary>
+    public int GameHubPort { get; set; } = 4242;
 
     /// <summary>The placement of the tracker that's selected now.</summary>
     [JsonIgnore]

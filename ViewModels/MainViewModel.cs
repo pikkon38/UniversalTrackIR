@@ -364,7 +364,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsEyeTracker5 => !IsTracker6;
 
     public string TrackerModelHint => IsTracker6
-        ? "120 Hz head and eyes. Smoothing reacts faster for the same slider position. Set it up in Tobii Game Hub."
+        ? "Read through Tobii Game Hub: in Game Hub, turn on the OpenTrack output (Tobii's OpenTrack setup guide), and close OpenTrack itself so the feed comes here. Head only: Game Hub doesn't pass on where your eyes look."
         : "33 Hz eyes. Set it up in Tobii Experience.";
 
     public bool MountBelow
@@ -570,11 +570,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private string ModelMismatch(EngineSnapshot snap)
     {
+        if (_engine.IsRunning && !snap.TrackerConnected && !IsTracker6)
+            return "Using a Tobii Tracker 6? Pick it under Tracker placement: it's read through Tobii Game Hub.";
         if (!_engine.IsRunning || !snap.TrackerConnected || snap.SampleRate <= 0) return string.Empty;
         if (!IsTracker6 && snap.SampleRate >= 80)
             return "This looks like a Tracker 6 (over 80 Hz). Pick it under Tracker placement.";
-        if (IsTracker6 && snap.SampleRate < 60)
-            return $"Tracker 6 picked, but only {snap.SampleRate:0} Hz is coming in. Check Tobii Game Hub, or pick Eye Tracker 5.";
         return string.Empty;
     }
 
