@@ -7,7 +7,8 @@ namespace UniversalTrackIR.Tracking;
 /// filters can work and how quickly a missing sample means tracking was really lost.
 ///
 /// Eye Tracker 5: gaze at 33 Hz (camera at 133 Hz), per Tobii's spec sheet. Head pose comes at about the same rate.
-/// Tracker 6: head pose and gaze both at 120 Hz, per Tobii's launch announcement (December 2026).
+/// Tracker 6: head pose and gaze both at 120 Hz, per Tobii's launch announcement (December 2026). This app gets its
+/// head pose through Tobii Game Hub's OpenTrack feed, see <see cref="GameHubFeed"/>.
 /// </summary>
 public sealed record DeviceTuning(
     string Name,

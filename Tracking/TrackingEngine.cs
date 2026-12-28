@@ -31,6 +31,7 @@ public sealed class EngineSnapshot
 public sealed class TrackingEngine : IDisposable
 {
     private readonly TobiiTracker _tobii = new();
+    private readonly GameHubFeed _gameHub = new();
     private readonly PoseProcessor _processor = new();
     private readonly FreeTrackOutput _freeTrack = new();
     private readonly MouseOutput _mouse = new();
@@ -130,6 +131,7 @@ public sealed class TrackingEngine : IDisposable
             _vjoy.Close();
             _mouse.Reset();
             _tobii.Dispose();
+            _gameHub.Dispose();
             timeEndPeriod(1);
         }
     }
@@ -158,12 +160,30 @@ public sealed class TrackingEngine : IDisposable
             var tracker = _tracker;
             var device = DeviceTuning.For(tracker.Model);
 
-            if (!_tobii.IsConnected && now >= nextConnect)
+            // Eye Tracker 5: Stream Engine. Tracker 6: Tobii Game Hub's UDP feed, because Stream Engine can't see it.
+            bool useGameHub = tracker.Model == Models.TrackerModel.Tracker6;
+            bool connected;
+            if (useGameHub)
             {
-                _tobii.Connect(NativeFiles.StreamEngineCandidates(), device.Software);
-                nextConnect = now + 3;
+                if (_tobii.IsConnected) _tobii.Dispose();
+                if (!_gameHub.IsOpen && now >= nextConnect)
+                {
+                    _gameHub.Open(tracker.GameHubPort);
+                    nextConnect = now + 3;
+                }
+                _gameHub.Poll();
+                connected = _gameHub.IsReceiving;
             }
-            bool connected = _tobii.IsConnected && _tobii.Poll();
+            else
+            {
+                if (_gameHub.IsOpen) _gameHub.Close();
+                if (!_tobii.IsConnected && now >= nextConnect)
+                {
+                    _tobii.Connect(NativeFiles.StreamEngineCandidates(), device.Software);
+                    nextConnect = now + 3;
+                }
+                connected = _tobii.IsConnected && _tobii.Poll();
+            }
             if (connected && !wasConnected) _processor.RequestRecenter();
             wasConnected = connected;
 
@@ -176,8 +196,8 @@ public sealed class TrackingEngine : IDisposable
                 _processor.RequestRecenter();
             }
 
-            var head = connected ? _tobii.Head : default;
-            var gaze = connected ? _tobii.Gaze : default;
+            var head = !connected ? default : useGameHub ? _gameHub.Head : _tobii.Head;
+            var gaze = connected && !useGameHub ? _tobii.Gaze : default;
             MountCorrection.Apply(ref head, ref gaze, tracker);
             var pose = _processor.Process(head, gaze, profile, device, _paused, _eyesOn, dt);
 
@@ -208,7 +228,7 @@ public sealed class TrackingEngine : IDisposable
             if (now - rateStart >= 1)
             {
                 rate = frames / (now - rateStart);
-                sampleRate = _tobii.TakeHeadSampleCount() / (now - rateStart);
+                sampleRate = (_tobii.TakeHeadSampleCount() + _gameHub.TakeSampleCount()) / (now - rateStart);
                 frames = 0;
                 rateStart = now;
             }
@@ -222,7 +242,7 @@ public sealed class TrackingEngine : IDisposable
                 _snapshot = new EngineSnapshot
                 {
                     Pose = pose,
-                    TrackerStatus = _tobii.Status,
+                    TrackerStatus = useGameHub ? _gameHub.Status : _tobii.Status,
                     TrackerConnected = connected,
                     GameStatus = game,
                     MouseStatus = _mouse.Status,

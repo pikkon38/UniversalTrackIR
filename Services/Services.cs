@@ -81,6 +81,7 @@ public sealed class SettingsStore
         if (!Enum.IsDefined(t.Model)) t.Model = TrackerModel.EyeTracker5;
         // Native top mounting is a Tracker 6 feature; the Eye Tracker 5 needs one of the corrected placements.
         if (!Enum.IsDefined(t.Mount) || t.Mount == TrackerMount.AboveMonitorNative) t.Mount = TrackerMount.BelowMonitor;
+        if (t.GameHubPort is < 1 or > 65535) t.GameHubPort = 4242;
         if (t.Tracker6Mount is not (TrackerMount.AboveMonitorNative or TrackerMount.BelowMonitor)) t.Tracker6Mount = TrackerMount.AboveMonitorNative;
         if (settings.Profiles.Count == 0) settings.Profiles[AppSettings.DefaultProfileName] = new TrackingProfile();
         foreach (var p in settings.Profiles.Values) p.Repair();
