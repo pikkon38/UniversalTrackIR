@@ -307,8 +307,8 @@
                             <TextBlock Style="{StaticResource CardTitle}" Text="Eye tracking" />
                         </DockPanel>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Foreground="{StaticResource WarnBrush}"
-                                   Visibility="{Binding IsTracker6, Converter={StaticResource BoolToVis}}"
-                                   Text="Not available with the Tracker 6 yet: Tobii Game Hub only passes on head movement." />
+                                   Visibility="{Binding HeadOnly, Converter={StaticResource BoolToVis}}"
+                                   Text="Not available right now: the Tracker 6 is coming in through Tobii Game Hub's OpenTrack feed, which only has head movement." />
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
                                    Text="Look toward the edge of the screen and the view keeps going a little further. Inside the box in the middle your eyes do nothing, so reading gauges doesn't move the view." />
 

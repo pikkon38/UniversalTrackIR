@@ -72,12 +72,37 @@ public static class NativeFiles
         return problems.Count == 0 ? null : string.Join("; ", problems);
     }
 
-    /// <summary>Where to look for Stream Engine, best first.</summary>
+    /// <summary>Where to look for Stream Engine for the Eye Tracker 5, best first.</summary>
     public static IEnumerable<string> StreamEngineCandidates()
     {
         yield return Path.Combine(OverrideFolder, StreamEngineDll);
         yield return Path.Combine(AppContext.BaseDirectory, StreamEngineDll);
         yield return Path.Combine(ClientFolder, StreamEngineDll);
+    }
+
+    /// <summary>
+    /// Where to look for Stream Engine for the Tracker 6. The bundled 2.2.2 can't see it (it's a "tobii-prp://" device
+    /// run by Tobii Game Hub, not Tobii Experience), so this uses the newer copy Game Hub installs next to itself
+    /// (7.4 on Game Hub 5.0). Never the bundled copy: it would load fine and then find nothing.
+    /// </summary>
+    public static IEnumerable<string> GameHubStreamEngineCandidates()
+    {
+        yield return Path.Combine(OverrideFolder, StreamEngineDll);
+
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string hub = Path.Combine(local, "TobiiGameHub");
+        yield return Path.Combine(hub, "current", StreamEngineDll);
+
+        // Older or side-by-side installs keep versioned folders; newest first.
+        string[] dirs;
+        try { dirs = Directory.Exists(hub) ? Directory.GetDirectories(hub) : Array.Empty<string>(); }
+        catch { dirs = Array.Empty<string>(); }
+        Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
+        Array.Reverse(dirs);
+        foreach (string dir in dirs) yield return Path.Combine(dir, StreamEngineDll);
+
+        string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        yield return Path.Combine(programFiles, "Tobii", "Tobii Game Hub", StreamEngineDll);
     }
 
     private static bool SameBytes(string path, Stream src)

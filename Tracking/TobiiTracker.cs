@@ -87,6 +87,7 @@ public sealed unsafe class TobiiTracker : IDisposable
     private delegate* unmanaged[Cdecl]<IntPtr*, IntPtr, IntPtr, int> _apiCreate;
     private delegate* unmanaged[Cdecl]<IntPtr, int> _apiDestroy;
     private delegate* unmanaged[Cdecl]<IntPtr, delegate* unmanaged[Cdecl]<byte*, IntPtr, void>, IntPtr, int> _enumerateUrls;
+    private IntPtr _enumerateUrlsEx; // newer Stream Engines only
     private IntPtr _deviceCreate; // signature depends on the Stream Engine version
     private delegate* unmanaged[Cdecl]<IntPtr, int> _deviceDestroy;
     private delegate* unmanaged[Cdecl]<IntPtr, int> _processCallbacks;
@@ -100,6 +101,9 @@ public sealed unsafe class TobiiTracker : IDisposable
     private GazeSample _gaze;
 
     public bool IsConnected => _device != IntPtr.Zero;
+
+    /// <summary>Status when none of the candidate DLLs exist.</summary>
+    public string MissingDllMessage { get; init; } = "Tobii: tobii_stream_engine.dll is missing.";
     public bool HasGaze => _gazeSubscribed;
     public string Status { get; private set; } = "Tobii: not started";
     public string? LoadedFrom { get; private set; }
@@ -284,13 +288,22 @@ public sealed unsafe class TobiiTracker : IDisposable
         var handle = GCHandle.Alloc(urls);
         try
         {
-            int err = _enumerateUrls(_api, &OnDeviceUrl, GCHandle.ToIntPtr(handle));
-            if (err != TOBII_ERROR_NO_ERROR) return null;
+            _enumerateUrls(_api, &OnDeviceUrl, GCHandle.ToIntPtr(handle));
+
+            // The plain call skips some hardware generations on some versions. Ask for all of them by name:
+            // G5 0x2, IS3 0x4, IS4 0x8. Newer "tobii-prp://" devices (Tracker 6) are always included.
+            if (urls.Count == 0 && _enumerateUrlsEx != IntPtr.Zero)
+                ((delegate* unmanaged[Cdecl]<IntPtr, delegate* unmanaged[Cdecl]<byte*, IntPtr, void>, IntPtr, uint, int>)_enumerateUrlsEx)(
+                    _api, &OnDeviceUrl, GCHandle.ToIntPtr(handle), 0x2u | 0x4u | 0x8u);
         }
         finally
         {
             handle.Free();
         }
+
+        // Prefer the newer protocol when a tracker offers both.
+        foreach (string u in urls)
+            if (u.StartsWith("tobii-prp://", StringComparison.OrdinalIgnoreCase)) return u;
         return urls.Count > 0 ? urls[0] : null;
     }
 
@@ -310,13 +323,14 @@ public sealed unsafe class TobiiTracker : IDisposable
 
         if (_lib == IntPtr.Zero)
             return Fail(tried.Count == 0
-                ? "Tobii: tobii_stream_engine.dll is missing."
+                ? MissingDllMessage
                 : $"Tobii: couldn't load {tried[0]}.");
 
         _getApiVersion = (delegate* unmanaged[Cdecl]<TobiiVersion*, int>)Export("tobii_get_api_version");
         _apiCreate = (delegate* unmanaged[Cdecl]<IntPtr*, IntPtr, IntPtr, int>)Export("tobii_api_create");
         _apiDestroy = (delegate* unmanaged[Cdecl]<IntPtr, int>)Export("tobii_api_destroy");
         _enumerateUrls = (delegate* unmanaged[Cdecl]<IntPtr, delegate* unmanaged[Cdecl]<byte*, IntPtr, void>, IntPtr, int>)Export("tobii_enumerate_local_device_urls");
+        NativeLibrary.TryGetExport(_lib, "tobii_enumerate_local_device_urls_ex", out _enumerateUrlsEx);
         _deviceCreate = Export("tobii_device_create");
         _deviceDestroy = (delegate* unmanaged[Cdecl]<IntPtr, int>)Export("tobii_device_destroy");
         _processCallbacks = (delegate* unmanaged[Cdecl]<IntPtr, int>)Export("tobii_device_process_callbacks");
