@@ -5,12 +5,12 @@ using System.Net.Sockets;
 namespace UniversalTrackIR.Tracking;
 
 /// <summary>
-/// Head pose from Tobii Game Hub's OpenTrack feed, for the Tobii Tracker 6.
+/// Head pose from Tobii Game Hub's OpenTrack feed: the Tracker 6 fallback when Stream Engine (through Game Hub's
+/// own DLL) can't connect.
 ///
-/// The Tracker 6 doesn't run on the Tobii Experience platform that Stream Engine talks to, so Stream Engine finds
-/// no device (opentrack's own Tobii input fails on it too, opentrack issue #2272). Tobii Game Hub 5 or later instead
-/// sends the head pose to OpenTrack's "UDP over network" input on 127.0.0.1:4242. This listens there in OpenTrack's
-/// place.
+/// Tobii Game Hub 5 sends the head pose to OpenTrack's "UDP over network" input on 127.0.0.1:4242 (udpPort in
+/// TobiiGameHub.dll.config), but only once it finds OpenTrack installed and running. This listens there in
+/// OpenTrack's place.
 ///
 /// Packet: 48 bytes, six little-endian doubles: X, Y, Z in centimetres, then yaw, pitch, roll in degrees, in
 /// OpenTrack's conventions (yaw + right, pitch + up), which are this app's too. Gaze isn't in the feed.
@@ -59,7 +59,7 @@ public sealed class GameHubFeed : IDisposable
             udp.Client.Blocking = false;
             _udp = udp;
             _port = port;
-            Status = $"Waiting for Tobii Game Hub on port {port}. Turn on its OpenTrack output and close OpenTrack.";
+            Status = $"Waiting for Tobii Game Hub on port {port}.";
             return true;
         }
         catch (SocketException ex) when (ex.SocketErrorCode == SocketError.AddressAlreadyInUse || ex.SocketErrorCode == SocketError.AccessDenied)
@@ -98,7 +98,7 @@ public sealed class GameHubFeed : IDisposable
         if (_lastPacketTicks == 0) return;
         Status = IsReceiving
             ? "Tobii Game Hub connected (head only)"
-            : $"Tobii Game Hub stopped sending. Is it running with the OpenTrack output on?";
+            : "Tobii Game Hub stopped sending.";
     }
 
     private void Accept(byte[] p)

@@ -361,10 +361,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     public bool IsTracker6 => T.Model == TrackerModel.Tracker6;
+
+    private bool _headOnly;
+
+    /// <summary>The Tracker 6 is coming in through Game Hub's OpenTrack feed, which has no eyes.</summary>
+    public bool HeadOnly { get => _headOnly; private set => Set(ref _headOnly, value); }
     public bool IsEyeTracker5 => !IsTracker6;
 
     public string TrackerModelHint => IsTracker6
-        ? "Read through Tobii Game Hub: in Game Hub, turn on the OpenTrack output (Tobii's OpenTrack setup guide), and close OpenTrack itself so the feed comes here. Head only: Game Hub doesn't pass on where your eyes look."
+        ? "Keep Tobii Game Hub running: the app connects through it. 120 Hz, so smoothing reacts faster for the same slider position."
         : "33 Hz eyes. Set it up in Tobii Experience.";
 
     public bool MountBelow
@@ -571,7 +576,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string ModelMismatch(EngineSnapshot snap)
     {
         if (_engine.IsRunning && !snap.TrackerConnected && !IsTracker6)
-            return "Using a Tobii Tracker 6? Pick it under Tracker placement: it's read through Tobii Game Hub.";
+            return "Using a Tobii Tracker 6? Pick it under Tracker placement.";
         if (!_engine.IsRunning || !snap.TrackerConnected || snap.SampleRate <= 0) return string.Empty;
         if (!IsTracker6 && snap.SampleRate >= 80)
             return "This looks like a Tracker 6 (over 80 Hz). Pick it under Tracker placement.";
@@ -592,6 +597,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         MouseStatus = _engine.IsRunning && O.MouseEnabled ? snap.MouseStatus : string.Empty;
         VJoyStatus = _engine.IsRunning && O.VJoyEnabled ? snap.VJoyStatus : string.Empty;
         TrackerConnected = _engine.IsRunning && snap.TrackerConnected;
+        HeadOnly = _engine.IsRunning && snap.HeadOnly;
         RateText = snap.Paused ? "Paused. View held at center." : ModelMismatch(snap);
 
         HeadVisible = pose.Tracking;
