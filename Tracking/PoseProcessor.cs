@@ -291,7 +291,10 @@ public sealed class PoseProcessor
         double head = Lerp(device.HeadCutoffLight, device.HeadCutoffHeavy, hs);
         double speedOpen = Lerp(1.0, 0.15, hs);
         for (int i = 0; i < 6; i++)
-            _head[i].Configure(head, (i <= (int)Axis.Roll ? 0.05 : 0.01) * speedOpen);
+        {
+            bool rotation = i <= (int)Axis.Roll;
+            _head[i].Configure(rotation ? head : head * device.PositionCutoffScale, (rotation ? 0.05 : 0.01) * speedOpen);
+        }
 
         double es = Math.Clamp(profile.Eye.Smoothing, 0, 100) / 100.0;
         double eye = Lerp(device.EyeCutoffLight, device.EyeCutoffHeavy, es);
