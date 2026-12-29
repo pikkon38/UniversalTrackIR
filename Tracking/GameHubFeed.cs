@@ -122,7 +122,7 @@ public sealed class GameHubFeed : IDisposable
             X = x * 10, // cm to mm
             Y = y * 10,
             Z = z * 10,
-            TimestampUs = Environment.TickCount64 * 1000,
+            TimestampUs = System.Diagnostics.Stopwatch.GetTimestamp(), // unique per packet; only compared for change
         };
         _lastPacketTicks = Environment.TickCount64;
         _samples++;

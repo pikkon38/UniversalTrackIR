@@ -18,7 +18,8 @@ public sealed record DeviceTuning(
     double HeadCutoffHeavy,
     double EyeCutoffLight,
     double EyeCutoffHeavy,
-    double LostGraceSeconds)
+    double LostGraceSeconds,
+    double PositionCutoffScale)
 {
     /// <summary>
     /// 33 Hz samples. Cutoffs stay well under the 16 Hz the sample rate can carry, and a quarter second
@@ -32,11 +33,14 @@ public sealed record DeviceTuning(
         HeadCutoffHeavy: 0.25,
         EyeCutoffLight: 6,
         EyeCutoffHeavy: 0.15,
-        LostGraceSeconds: 0.25);
+        LostGraceSeconds: 0.25,
+        PositionCutoffScale: 1.0);
 
     /// <summary>
     /// 120 Hz samples, so the same smoothing slider can let more through for less lag: the filter sees four times
     /// as many samples to average jitter over. Lost tracking is noticed sooner (about 18 missed samples).
+    /// Its head position (lean) wobbles by a few mm while rotation is steady (measured on a real one), and racing
+    /// games move the camera with your lean, so position is filtered four times harder than rotation.
     /// </summary>
     public static readonly DeviceTuning Tracker6 = new(
         Name: "Tobii Tracker 6",
@@ -46,7 +50,8 @@ public sealed record DeviceTuning(
         HeadCutoffHeavy: 0.35,
         EyeCutoffLight: 10,
         EyeCutoffHeavy: 0.2,
-        LostGraceSeconds: 0.15);
+        LostGraceSeconds: 0.15,
+        PositionCutoffScale: 0.25);
 
     public static DeviceTuning For(TrackerModel model) => model == TrackerModel.Tracker6 ? Tracker6 : EyeTracker5;
 }

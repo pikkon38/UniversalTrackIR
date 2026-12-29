@@ -98,6 +98,26 @@ public sealed unsafe class FreeTrackOutput : IDisposable
     public void Write(in PoseOutput pose)
     {
         if (_ptr == null) return;
+
+        // Hold FT_Mutext while writing, like opentrack does. The client DLLs take it while reading, so a game can
+        // never catch a frame that's half old and half new (a one-frame twitch). If a reader is holding it right
+        // now, skip this frame: the next one is ~4 ms away.
+        bool locked = false;
+        try
+        {
+            try { locked = _mutex?.WaitOne(2) ?? false; }
+            catch (AbandonedMutexException) { locked = true; } // a game quit mid-read; we own it now
+            if (_mutex != null && !locked) return;
+            WriteLocked(pose);
+        }
+        finally
+        {
+            if (locked) _mutex!.ReleaseMutex();
+        }
+    }
+
+    private void WriteLocked(in PoseOutput pose)
+    {
         const double d2r = Math.PI / 180;
 
         // FreeTrack wants radians with yaw + to the left and pitch + up; position in mm.
