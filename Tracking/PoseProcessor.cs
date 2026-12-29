@@ -16,6 +16,8 @@ public sealed class OneEuroFilter
     private bool _primed;
     private double _x;
     private double _dx;
+    private double _lastSample;
+    private double _sinceSample;
 
     public OneEuroFilter(double minCutoff, double beta)
     {
@@ -31,18 +33,36 @@ public sealed class OneEuroFilter
 
     public void Reset() => _primed = false;
 
-    public double Filter(double value, double dt)
+    /// <summary>
+    /// Runs every frame of the tracking loop, which is faster than the tracker. <paramref name="fresh"/> says
+    /// whether <paramref name="value"/> is a new tracker sample or the last one repeated.
+    ///
+    /// Speed is only measured between real samples, over the real time between them. Measured every frame, a
+    /// repeated sample reads as "stopped" and the next one as a jump over one short frame, so the speed estimate
+    /// flickers and the filter keeps opening up: that let jitter through even at full smoothing. The output still
+    /// glides toward the latest sample every frame, so games see smooth motion between samples.
+    /// </summary>
+    public double Filter(double value, double dt, bool fresh = true)
     {
         if (!_primed || dt <= 0)
         {
             _primed = true;
             _x = value;
             _dx = 0;
+            _lastSample = value;
+            _sinceSample = 0;
             return value;
         }
 
-        double rawDx = (value - _x) / dt;
-        _dx += Alpha(DerivativeCutoff, dt) * (rawDx - _dx);
+        _sinceSample += dt;
+        if (fresh)
+        {
+            double span = Math.Clamp(_sinceSample, 0.001, 0.25);
+            double rawDx = (value - _lastSample) / span;
+            _dx += Alpha(DerivativeCutoff, span) * (rawDx - _dx);
+            _lastSample = value;
+            _sinceSample = 0;
+        }
 
         double cutoff = _minCutoff + _beta * Math.Abs(_dx);
         _x += Alpha(cutoff, dt) * (value - _x);
@@ -123,6 +143,8 @@ public sealed class PoseProcessor
     private double _eyeFade;
 
     private PoseOutput _last;
+    private long _lastHeadTs = long.MinValue;
+    private long _lastGazeTs = long.MinValue;
 
     public PoseProcessor()
     {
@@ -159,11 +181,13 @@ public sealed class PoseProcessor
                 _gazeY.Reset();
             }
 
+            bool fresh = head.TimestampUs != _lastHeadTs;
+            _lastHeadTs = head.TimestampUs;
             for (int i = 0; i < 6; i++)
             {
                 double v = raw[i] - _center[i];
                 if (i <= (int)Axis.Roll) v = WrapDegrees(v);
-                _lastRaw[i] = _head[i].Filter(v, dt);
+                _lastRaw[i] = _head[i].Filter(v, dt, fresh);
             }
             _lostSeconds = 0;
         }
@@ -203,8 +227,10 @@ public sealed class PoseProcessor
         double gx = 0, gy = 0;
         if (gaze.Valid)
         {
-            gx = _gazeX.Filter(gaze.X, dt);
-            gy = _gazeY.Filter(gaze.Y, dt);
+            bool freshGaze = gaze.TimestampUs != _lastGazeTs;
+            _lastGazeTs = gaze.TimestampUs;
+            gx = _gazeX.Filter(gaze.X, dt, freshGaze);
+            gy = _gazeY.Filter(gaze.Y, dt, freshGaze);
         }
         _eyeFade = Approach(_eyeFade, gazeOk && follow ? 1 : 0, dt, 0.2);
 
@@ -260,13 +286,17 @@ public sealed class PoseProcessor
     {
         // Smoothing 0 = light cutoff (8 Hz on an Eye Tracker 5), 100 = heavy (0.25 Hz). Speed still opens it up.
         // A faster tracker gets higher cutoffs, so the same slider position means less lag.
-        double head = Lerp(device.HeadCutoffLight, device.HeadCutoffHeavy, Math.Clamp(profile.HeadSmoothing, 0, 100) / 100.0);
+        // Higher smoothing also opens up less with speed, so moving your head stays steady too, not just holding still.
+        double hs = Math.Clamp(profile.HeadSmoothing, 0, 100) / 100.0;
+        double head = Lerp(device.HeadCutoffLight, device.HeadCutoffHeavy, hs);
+        double speedOpen = Lerp(1.0, 0.15, hs);
         for (int i = 0; i < 6; i++)
-            _head[i].Configure(head, i <= (int)Axis.Roll ? 0.05 : 0.01);
+            _head[i].Configure(head, (i <= (int)Axis.Roll ? 0.05 : 0.01) * speedOpen);
 
-        double eye = Lerp(device.EyeCutoffLight, device.EyeCutoffHeavy, Math.Clamp(profile.Eye.Smoothing, 0, 100) / 100.0);
-        _gazeX.Configure(eye, 0.2);
-        _gazeY.Configure(eye, 0.2);
+        double es = Math.Clamp(profile.Eye.Smoothing, 0, 100) / 100.0;
+        double eye = Lerp(device.EyeCutoffLight, device.EyeCutoffHeavy, es);
+        _gazeX.Configure(eye, 0.2 * Lerp(1.0, 0.15, es));
+        _gazeY.Configure(eye, 0.2 * Lerp(1.0, 0.15, es));
     }
 
     private static double Lerp(double a, double b, double t) => a + (b - a) * t;
